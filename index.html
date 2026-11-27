@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agrès — simulateur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sportif et précis, comme une feuille d'entraîneur au bord du praticable.
+   IDEA: la chronophotographie de Marey posée sur un tapis de compétition bleu.
+   PICTURE: la salle en coupe, le gymnaste et ses silhouettes successives, grand, en tête.
+   COLOUR and TYPE: tapis bleu, magnésie blanche, justaucorps rouge ; Barlow Condensed + Barlow.
+   LAYOUT: scène en tête, barre de lecture, puis palette + timeline sur toute la largeur, éditeur en dessous. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fa,#0d1220);--panel:light-dark(#ffffff,#151c2e);--ink:light-dark(#121826,#e8ecf5);
+--mute:light-dark(#5b6478,#9aa4bb);--line:light-dark(#dfe4ee,#263049);--blue:#2457c5;--red:#e0363f;--track:light-dark(#eef1f7,#1b2338)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:16px max(3vw,14px) 12px}
+.top p{margin:0;color:var(--mute);font-size:15px;flex:1 1 260px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button,select,input{font:inherit;color:inherit}
+button{min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7aa2ff;outline-offset:1px}
+.tabs button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.fig{position:relative;height:clamp(320px,54vh,580px);background:#0e1a33}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px max(3vw,14px);background:var(--panel);border-bottom:1px solid var(--line)}
+.play{background:var(--red);color:#fff;border-color:var(--red);min-width:120px;font-weight:600}
+.play:hover{border-color:#fff}
+.time{font:600 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;min-width:110px;white-space:nowrap}
+label.s{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:14px;white-space:nowrap}
+select,input[type=number]{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:4px 8px;font-size:16px}
+input[type=number]{width:84px}
+.grow{flex:1}
+.band{padding:14px max(3vw,14px)}
+.pal{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:10px;align-items:center}
+.pal .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pal .grp b{font:600 13px Barlow,system-ui,sans-serif;color:var(--mute);margin-right:2px}
+.chip{min-height:36px;padding:4px 10px;border-radius:999px;font-size:14px;display:flex;gap:6px;align-items:center}
+.chip i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tl{display:grid;grid-template-columns:86px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.lbl{border-right:1px solid var(--line);font:600 14px Barlow,system-ui,sans-serif;color:var(--mute)}
+.lbl div{display:flex;align-items:center;padding-left:10px;border-top:1px solid var(--line)}
+.lbl div:first-child{border-top:0}
+.scrl{overflow-x:auto;position:relative}
+.inner{position:relative}
+.ruler{height:28px;position:relative;cursor:ew-resize;border-bottom:1px solid var(--line);user-select:none}
+.ruler span{position:absolute;top:5px;font-size:13px;color:var(--mute);transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.ruler i{position:absolute;bottom:0;width:1px;background:var(--line)}
+.trk{position:relative;background:var(--track);border-top:1px solid var(--line)}
+.trk:first-of-type{border-top:0}
+.blk{position:absolute;height:30px;border-radius:7px;color:#fff;font-size:13px;font-weight:600;padding:0 8px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;cursor:grab;touch-action:none;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);user-select:none}
+.blk.sel{outline:3px solid var(--ink);outline-offset:1px;z-index:2}
+.blk .h{position:absolute;right:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:rgba(255,255,255,.25)}
+.head{position:absolute;top:0;bottom:0;width:2px;background:var(--red);pointer-events:none;z-index:3}
+.head::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top:9px solid var(--red)}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font:600 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.ed{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.ed label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.ed input[type=range]{width:100%}
+.ed .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.empty{color:var(--mute);font-size:15px;margin:0}
+.jt{width:100%;border-collapse:collapse;font-size:15px}
+.jt td{padding:6px 4px;border-top:1px solid var(--line)}
+.jt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{height:8px;background:var(--track);border-radius:4px;position:relative}
+.meter b{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px}
+.help{color:var(--mute);font-size:14px;margin:10px 0 0}
+.help kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(640px,92vw);width:100%}
+dialog textarea{width:100%;height:220px;font:13px/1.4 ui-monospace,monospace;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.danger{color:var(--red)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}.tl{grid-template-columns:70px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Agrès — simulateur</h1>
+  <div class="tabs" id="tabs" role="group" aria-label="Agrès"></div>
+  <p>Placez des actions sur la timeline, lancez, puis ajustez. Tout est calculé par la physique : la gravité, l'élan et les forces musculaires.</p>
+</header>
+
+<div class="fig" id="fig"><canvas id="cv"></canvas></div>
+
+<div class="bar">
+  <button id="bPlay" class="play">▶ Lancer</button>
+  <button id="bStart" title="Retour au début">⏮ Début</button>
+  <span class="time" id="time">0,00 s</span>
+  <label class="s">Vitesse <select id="speed"><option value="0.25">×0,25</option><option value="0.5">×0,5</option><option value="1" selected>×1</option></select></label>
+  <label class="s"><input type="checkbox" id="loop"> Boucle</label>
+  <label class="s"><input type="checkbox" id="ghost" checked> Chronophoto</label>
+  <span class="grow"></span>
+  <label class="s">Départ <select id="startSel"></select></label>
+  <label class="s">Durée <input type="number" id="dur" min="3" max="30" step="1" value="8"> s</label>
+</div>
+
+<section class="band">
+  <div class="pal" id="pal"></div>
+  <div class="tl">
+    <div class="lbl" id="lbl"></div>
+    <div class="scrl" id="scrl"><div class="inner" id="inner"></div></div>
+  </div>
+  <p class="help">Cliquez une action pour l'ajouter à la tête de lecture. Glissez un bloc pour le déplacer, tirez son bord droit pour changer sa durée. Une posture reste tenue après la fin de son bloc, jusqu'au bloc suivant. <kbd>Espace</kbd> lecture, <kbd>Suppr</kbd> efface, <kbd>←</kbd><kbd>→</kbd> décale de 0,05 s, <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.</p>
+
+  <div class="cols">
+    <div class="card">
+      <h2 id="edTitle">Bloc sélectionné</h2>
+      <div id="ed"><p class="empty">Aucun bloc sélectionné. Cliquez un bloc de la timeline pour régler son début, sa durée, sa force et sa vitesse.</p></div>
+    </div>
+    <div class="card">
+      <h2>Articulations</h2>
+      <table class="jt" id="jt"></table>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button id="bUndo">↶ Annuler</button>
+        <button id="bDemo">Exemple</button>
+        <button id="bClear" class="danger">Tout effacer</button>
+        <button id="bExport">Exporter / importer</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<dialog id="dlg">
+  <h2 style="font:600 22px 'Barlow Condensed';margin:0 0 6px">Programme (JSON)</h2>
+  <p class="help" style="margin:0 0 8px">Copiez ce texte pour garder votre enchaînement, ou collez-en un autre puis « Charger ».</p>
+  <textarea id="dlgTxt" spellcheck="false"></textarea>
+  <p class="help danger" id="dlgErr"></p>
+  <div class="row"><button id="dlgCopy">Copier</button><button id="dlgLoad">Charger</button><button id="dlgClose">Fermer</button></div>
+</dialog>
+
+<script>
+// Moteur de gymnastique 2D : corps articulés, contraintes à impulsions séquentielles.
+// Unités : mètres, kg, secondes. Axe y vers le haut. Le gymnaste regarde vers +x.
+const DEG = Math.PI / 180;
+const G = 9.81;
+const DT = 1 / 600;          // pas de simulation
+const ITER = 6;              // itérations du solveur
+
+// ---- Définition des agrès ----
+const APPARATUS = {
+  barre: {
+    name: 'Barre fixe',
+    bars: [{ x: 0, y: 2.8 }],
+    floor: { y: 0, k: 60000, c: 1600, mu: 0.9, tramp: false },
+    start: 'atr',
+  },
+  asym: {
+    name: 'Barres asymétriques',
+    bars: [{ x: 0, y: 2.5 }, { x: -1.6, y: 1.7 }],
+    floor: { y: 0, k: 60000, c: 1600, mu: 0.9, tramp: false },
+    start: 'atr',
+  },
+  sol: {
+    name: 'Sol',
+    bars: [],
+    floor: { y: 0, k: 60000, c: 1600, mu: 1.0, tramp: false },
+    start: 'debout',
+  },
+  tramp: {
+    name: 'Trampoline',
+    bars: [],
+    floor: { y: 0, k: 20000, c: 120, mu: 1.0, tramp: true, bedK: 5200, bedC: 4, bedM: 3, half: 2.1 },
+    start: 'debout',
+  },
+};
+
+// ---- Postures (angles en degrés ; null = conserver) ----
+// s : épaules (0 = bras dans l'axe du corps, au-dessus de la tête ; + = fermer vers l'avant)
+// h : hanches (0 = aligné ; + = carpé, jambes vers l'avant ; - = cambré)
+// k : genoux (0 = tendu ; + = fléchi)
+const POSES = {
+  tendu:   { label: 'Tendu',          color: '#2f6fdf', s: 0,   h: 0,   k: 0, ank: 0 },
+  creux:   { label: 'Creux',          color: '#1f9d8a', s: 25,  h: 25,  k: 0 },
+  cambre:  { label: 'Cambré',         color: '#d9534f', s: -35, h: -35, k: 0 },
+  carpe:   { label: 'Carpé',          color: '#8e5bd6', s: null, h: 140, k: 0 },
+  groupe:  { label: 'Groupé',         color: '#e08a1e', s: null, h: 135, k: 140 },
+  accroupi:{ label: 'Accroupi',       color: '#a0782e', s: null, h: 70, k: 70, ank: -30 },
+  brasHaut:{ label: 'Bras en haut',   color: '#3b8ec4', s: 0,   h: null, k: null },
+  brasAvant:{label: 'Bras devant',    color: '#5aa9b8', s: 90,  h: null, k: null },
+  brasBas: { label: 'Bras le long',   color: '#6c7a89', s: 175, h: null, k: null },
+  impArr:  { label: 'Impulsion arrière', color: '#b5446e', s: null, h: null, k: null, lean: 14 },
+  impAv:   { label: 'Impulsion avant',   color: '#4a7d2a', s: null, h: null, k: null, lean: -14 },
+  relache: { label: 'Relâché',        color: '#9aa3ad', s: null, h: null, k: null, relax: true },
+};
+const GRIPS = {
+  lacher: { label: 'Lâcher', color: '#c0392b' },
+  saisir: { label: 'Saisir', color: '#27ae60' },
+};
+
+const MAX_TORQUE = { s: 320, h: 500, k: 480 };   // N·m à 100 %
+const MAX_RATE = 14;                              // rad/s à 100 %
+const KP = 18;
+
+// ---- Corps ----
+// segments du gymnaste : bras (main -> épaule), tronc (épaule -> hanche), cuisses, jambes (genou -> cheville)
+const SEG = [
+  { id: 'bras',   m: 6,  L: 0.62 },
+  { id: 'tronc',  m: 30, L: 0.56 },
+  { id: 'cuisse', m: 13, L: 0.44 },
+  { id: 'jambe',  m: 6,  L: 0.46 },
+];
+
+function makeBody(seg) {
+  const I = seg.m * seg.L * seg.L / 12;
+  return { id: seg.id, m: seg.m, L: seg.L, im: 1 / seg.m, ii: 1 / I, I,
+    x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0 };
+}
+
+function worldPt(b, lx, ly) {
+  const c = Math.cos(b.a), s = Math.sin(b.a);
+  return [b.x + c * lx - s * ly, b.y + s * lx + c * ly];
+}
+
+// Place le gymnaste à partir de la position de la main, de l'angle global du bras et des angles articulaires.
+function placeChain(bodies, hx, hy, armAngle, s, h, k) {
+  const [bras, tronc, cuisse, jambe] = bodies;
+  const ang = [armAngle, armAngle + s, armAngle + s + h, armAngle + s + h - k];
+  // signes : tronc = bras + s ; cuisse = tronc + h ; jambe = cuisse - k
+  let px = hx, py = hy;
+  bodies.forEach((b, i) => {
+    b.a = ang[i];
+    b.x = px + Math.cos(b.a) * b.L / 2;
+    b.y = py + Math.sin(b.a) * b.L / 2;
+    px += Math.cos(b.a) * b.L;
+    py += Math.sin(b.a) * b.L;
+  });
+}
+
+// définition des articulations : corps A, corps B, signe de l'angle relatif
+// angle articulaire = sign * (aB - aA)
+const JOINTS = [
+  { key: 's', A: 0, B: 1, sign: 1,  lo: -55 * DEG, hi: 200 * DEG },
+  { key: 'h', A: 1, B: 2, sign: 1,  lo: -45 * DEG, hi: 160 * DEG },
+  { key: 'k', A: 2, B: 3, sign: -1, lo: 0,         hi: 155 * DEG },
+];
+
+function jointAngle(st, j) {
+  const A = st.bodies[j.A], B = st.bodies[j.B];
+  return j.sign * (B.a - A.a);
+}
+
+// ---- Points de contact avec le sol (local) ----
+const FOOT = 0.11;
+const CONTACTS = [
+  [0, -0.31, 0],            // main
+  [1, -0.28 - 0.26, 0],     // tête (au-delà de l'épaule)
+  [1, -0.28, 0],            // épaule
+  [1, 0.28, 0],             // hanche
+  [2, 0.22, 0],             // genou
+  [3, 0.23, 0],             // cheville (pied à plat, centre de pression géré à part)
+];
+
+// ---- État initial ----
+function initState(appKey, startKey) {
+  const app = APPARATUS[appKey];
+  const bodies = SEG.map(makeBody);
+  const st = { t: 0, app: appKey, bodies, grip: null, targets: { s: 0, h: 0, k: 0 },
+    gain: { s: 1, h: 1, k: 1 }, rate: 1, relax: false, contact: false, rot: 0, lastA: 0,
+    maxH: 0, events: [] };
+  const start = startKey || app.start;
+  if (app.bars.length && start === 'atr') {
+    const bar = app.bars[0];
+    // appui renversé : main sur la barre, corps vers le haut, légère avance vers +x (dos) → chute côté ventre
+    placeChain(bodies, bar.x, bar.y, 90 * DEG + 3 * DEG, 0, 0, 0);
+    st.grip = { bar: 0 };
+  } else if (app.bars.length && start === 'suspension') {
+    const bar = app.bars[0];
+    placeChain(bodies, bar.x, bar.y, -90 * DEG, 0, 0, 0);
+    st.grip = { bar: 0 };
+  } else {
+    // debout, bras en haut : on place les pieds sur le sol
+    placeChain(bodies, 0, 0, -90 * DEG, 0, 0, 0);
+    const jambe = bodies[3];
+    const [ax, ay] = worldPt(jambe, jambe.L / 2, 0);
+    const rest = app.floor.tramp ? -55 * G / app.floor.bedK : 0;
+    if (app.floor.tramp) st.bed = { y: start === 'vol' ? 0 : rest, v: 0 };
+    const lift = start === 'vol' ? 2.0 : 0.002;
+    const dx = -ax + 0.0, dy = app.floor.y + rest - ay + lift;
+    bodies.forEach(b => { b.x += dx; b.y += dy; });
+    // le corps "pend" des mains : on le retourne pour qu'il soit debout (bras en haut)
+    // placeChain donne main en haut, pieds en bas : c'est déjà debout.
+  }
+  st.lastA = bodies[1].a;
+  st.targets = { s: jointAngle(st, JOINTS[0]), h: jointAngle(st, JOINTS[1]), k: jointAngle(st, JOINTS[2]) };
+  return st;
+}
+
+// ---- Programme → commandes à l'instant t ----
+// prog = { pose: [{type,t,d,force,vitesse}], prise: [{type,t,d}] }
+function commandAt(prog, t, st) {
+  const tg = st.cmdTg; tg.s = st.baseTargets.s; tg.h = st.baseTargets.h; tg.k = st.baseTargets.k; tg.ank = 0;
+  let gain = 1, rate = 1, relax = false, lean = 0;
+  if (!prog._sorted) Object.defineProperty(prog, '_sorted', { value: prog.pose.slice().sort((a, b) => a.t - b.t), enumerable: false, writable: true });
+  const all = prog._sorted; let n = 0; while (n < all.length && all[n].t <= t) n++;
+  const poses = all.slice(0, n);
+  // les postures s'empilent : chaque bloc écrase les articulations qu'il définit
+  for (const b of poses) {
+    const p = POSES[b.type];
+    if (!p) continue;
+    for (const k of ['s', 'h', 'k', 'ank']) if (p[k] !== null && p[k] !== undefined) tg[k] = p[k] * DEG;
+    const active = t < b.t + b.d;
+    if (p.lean && active) lean = p.lean * DEG;
+    if (active || b === poses[poses.length - 1]) {
+      gain = (b.force ?? 100) / 100; rate = (b.vitesse ?? 100) / 100; relax = !!p.relax && active;
+    }
+  }
+  return { tg, gain, rate, relax, lean };
+}
+
+// ---- Pas de simulation ----
+function step(st, prog) {
+  const app = APPARATUS[st.app];
+  const B = st.bodies;
+  const dt = DT;
+
+  // événements de prise
+  for (const g of prog.prise) {
+    if (g.type === 'lacher' && st.grip && st.t >= g.t && st.t - dt < g.t) {
+      st.grip = null; st.events.push({ t: st.t, e: 'lâcher' });
+    }
+    if (g.type === 'saisir' && !st.grip && st.t >= g.t && st.t <= g.t + g.d) {
+      const [hx, hy] = worldPt(B[0], -B[0].L / 2, 0);
+      app.bars.forEach((bar, i) => {
+        if (st.grip) return;
+        if (Math.hypot(hx - bar.x, hy - bar.y) < 0.18) {
+          st.grip = { bar: i }; st.events.push({ t: st.t, e: 'saisie' });
+        }
+      });
+    }
+  }
+
+  const cmd = commandAt(prog, st.t, st);
+
+  // forces externes : gravité, air, sol, barres
+  for (const b of B) {
+    b.vy -= G * dt;
+    b.vx *= 0.99999; b.vy *= 0.99999; b.w *= 0.99999;
+  }
+  st.contact = false;
+  const f = app.floor;
+  let bedF = 0, footF = 0; const fric = [];
+  for (const [bi, lx, ly] of CONTACTS) {
+    const b = B[bi];
+    const [px, py] = worldPt(b, lx, ly);
+    const onBed = st.bed && Math.abs(px) < f.half;
+    const sy = onBed ? st.bed.y : f.y, sv = onBed ? st.bed.v : 0;
+    const d = sy - py;
+    if (d > 0) {
+      st.contact = true;
+      const rx = px - b.x, ry = py - b.y;
+      const vx = b.vx - b.w * ry, vy = b.vy + b.w * rx - sv;
+      let Fn = f.k * d - f.c * vy;
+      if (Fn < 0) Fn = 0;
+      applyImpulse(b, 0, Fn * dt, rx, ry);
+      fric.push({ b, rx, ry, lim: f.mu * Fn * dt, acc: 0 });
+      if (onBed) bedF += Fn;
+      if (bi === 3) footF += Fn;
+    }
+  }
+  if (st.bed) {
+    const bd = st.bed;
+    bd.v += (-f.bedK * bd.y - f.bedC * bd.v - bedF) / f.bedM * dt;
+    bd.y += bd.v * dt;
+  }
+  // collisions corps / barres (tronc, cuisses, jambes)
+  app.bars.forEach((bar, i) => {
+    for (let bi = 1; bi < 4; bi++) {
+      const b = B[bi];
+      const [ax, ay] = worldPt(b, -b.L / 2, 0), [cx, cy] = worldPt(b, b.L / 2, 0);
+      const ex = cx - ax, ey = cy - ay, l2 = ex * ex + ey * ey;
+      let u = ((bar.x - ax) * ex + (bar.y - ay) * ey) / l2; u = Math.max(0, Math.min(1, u));
+      const qx = ax + ex * u, qy = ay + ey * u;
+      const nx = qx - bar.x, ny = qy - bar.y, dist = Math.hypot(nx, ny);
+      const R = 0.09;
+      if (dist < R && dist > 1e-6) {
+        const pen = R - dist, ux = nx / dist, uy = ny / dist;
+        const rx = qx - b.x, ry = qy - b.y;
+        const vn = (b.vx - b.w * ry) * ux + (b.vy + b.w * rx) * uy;
+        let Fn = 40000 * pen - 600 * vn; if (Fn < 0) Fn = 0;
+        applyImpulse(b, ux * Fn * dt, uy * Fn * dt, rx, ry);
+        st.barHit = true;
+      }
+    }
+  });
+
+  // frottement de la main sur la barre
+  if (st.grip) B[0].w *= 0.99997;
+
+  // précalcul des moteurs
+  const motors = JOINTS.map(j => {
+    const A = B[j.A], Bb = B[j.B];
+    const ang = j.sign * (Bb.a - A.a);
+    const target = cmd.tg[j.key];
+    const maxT = MAX_TORQUE[j.key] * (cmd.relax ? 0.04 : cmd.gain);
+    const maxR = MAX_RATE * cmd.rate;
+    let rate = KP * (target - ang);
+    if (rate > maxR) rate = maxR; if (rate < -maxR) rate = -maxR;
+    return { j, A, B: Bb, ang, rate: cmd.relax ? 0 : rate, maxI: maxT * dt, acc: 0, lo: 0, hi: 0 };
+  });
+
+  // moment d'appui du pied (centre de pression limité à la longueur du pied)
+  const shin = B[3];
+  let foot = null;
+  if (footF > 0) {
+    const da = shin.a + Math.PI / 2 - cmd.lean - cmd.tg.ank - 2 * Math.PI * Math.round((shin.a + Math.PI / 2) / (2 * Math.PI));
+    let rate = -30 * da;
+    if (!cmd.lean && st.balance !== false) {
+      // réflexe d'équilibre : ramener le centre de masse au-dessus du pied
+      const c = com(st), v = comVel(st);
+      const [fx] = worldPt(shin, shin.L / 2, 0.01);
+      rate += 25 * ((c.x - fx) + 0.25 * v.x);
+    }
+    foot = { maxI: footF * 0.1 * dt, acc: 0, rate: Math.max(-8, Math.min(8, rate)) };
+  }
+  st.footLoad = footF;
+
+  // solveur de vitesses
+  for (let it = 0; it < ITER; it++) {
+    for (const c of fric) {
+      const b = c.b;
+      const vx = b.vx - b.w * c.ry;
+      let lam = -vx / (b.im + b.ii * c.ry * c.ry);
+      const old = c.acc; c.acc = Math.max(-c.lim, Math.min(c.lim, old + lam)); lam = c.acc - old;
+      applyImpulse(b, lam, 0, c.rx, c.ry);
+    }
+    if (foot) {
+      const cdot = shin.w - foot.rate;
+      let lam = -cdot / shin.ii;
+      const old = foot.acc; foot.acc = Math.max(-foot.maxI, Math.min(foot.maxI, old + lam)); lam = foot.acc - old;
+      shin.w += shin.ii * lam;
+    }
+    // moteurs
+    for (const m of motors) {
+      const meff = 1 / (m.A.ii + m.B.ii);
+      const cdot = m.j.sign * (m.B.w - m.A.w) - m.rate;
+      let lam = -cdot * meff;
+      const old = m.acc; m.acc = Math.max(-m.maxI, Math.min(m.maxI, old + lam)); lam = m.acc - old;
+      m.A.w -= m.A.ii * m.j.sign * lam; m.B.w += m.B.ii * m.j.sign * lam;
+    }
+    // butées articulaires
+    for (const m of motors) {
+      const meff = 1 / (m.A.ii + m.B.ii);
+      const rel = m.j.sign * (m.B.w - m.A.w);
+      if (m.ang < m.j.lo) {
+        const bias = (m.ang - m.j.lo) * 0.2 / dt;
+        let lam = -(rel + bias) * meff;
+        const old = m.lo; m.lo = Math.max(0, old + lam); lam = m.lo - old;
+        m.A.w -= m.A.ii * m.j.sign * lam; m.B.w += m.B.ii * m.j.sign * lam;
+      }
+      if (m.ang > m.j.hi) {
+        const bias = (m.ang - m.j.hi) * 0.2 / dt;
+        let lam = -(rel + bias) * meff;
+        const old = m.hi; m.hi = Math.min(0, old + lam); lam = m.hi - old;
+        m.A.w -= m.A.ii * m.j.sign * lam; m.B.w += m.B.ii * m.j.sign * lam;
+      }
+    }
+    // articulations ponctuelles
+    for (const j of JOINTS) {
+      const A = B[j.A], Bb = B[j.B];
+      pointConstraint(A, A.L / 2, Bb, -Bb.L / 2, dt);
+    }
+    if (st.grip) {
+      const bar = app.bars[st.grip.bar];
+      pointConstraintWorld(B[0], -B[0].L / 2, bar.x, bar.y, dt);
+    }
+  }
+
+  // intégration des positions
+  for (const b of B) { b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; }
+  st.t += dt;
+
+  // statistiques
+  st.rot += B[1].a - st.lastA; st.lastA = B[1].a;
+  const c = com(st); if (!st.grip && c.y > st.maxH) st.maxH = c.y;
+}
+
+function applyImpulse(b, jx, jy, rx, ry) {
+  b.vx += jx * b.im; b.vy += jy * b.im; b.w += b.ii * (rx * jy - ry * jx);
+}
+
+function pointConstraint(A, la, Bb, lb, dt) {
+  const [pax, pay] = worldPt(A, la, 0), [pbx, pby] = worldPt(Bb, lb, 0);
+  const rax = pax - A.x, ray = pay - A.y, rbx = pbx - Bb.x, rby = pby - Bb.y;
+  const vax = A.vx - A.w * ray, vay = A.vy + A.w * rax;
+  const vbx = Bb.vx - Bb.w * rby, vby = Bb.vy + Bb.w * rbx;
+  const beta = 0.15 / dt;
+  const cx = vbx - vax + beta * (pbx - pax), cy = vby - vay + beta * (pby - pay);
+  const k11 = A.im + Bb.im + A.ii * ray * ray + Bb.ii * rby * rby;
+  const k12 = -A.ii * rax * ray - Bb.ii * rbx * rby;
+  const k22 = A.im + Bb.im + A.ii * rax * rax + Bb.ii * rbx * rbx;
+  const det = k11 * k22 - k12 * k12;
+  const px = -(k22 * cx - k12 * cy) / det, py = -(-k12 * cx + k11 * cy) / det;
+  applyImpulse(A, -px, -py, rax, ray);
+  applyImpulse(Bb, px, py, rbx, rby);
+}
+
+function pointConstraintWorld(A, la, wx, wy, dt) {
+  const [pax, pay] = worldPt(A, la, 0);
+  const rax = pax - A.x, ray = pay - A.y;
+  const vax = A.vx - A.w * ray, vay = A.vy + A.w * rax;
+  const beta = 0.15 / dt;
+  const cx = -vax + beta * (wx - pax), cy = -vay + beta * (wy - pay);
+  const k11 = A.im + A.ii * ray * ray, k12 = -A.ii * rax * ray, k22 = A.im + A.ii * rax * rax;
+  const det = k11 * k22 - k12 * k12;
+  const px = (k22 * cx - k12 * cy) / det, py = (-k12 * cx + k11 * cy) / det;
+  applyImpulse(A, px, py, rax, ray);
+}
+
+function comVel(st) {
+  let m = 0, x = 0, y = 0;
+  for (const b of st.bodies) { m += b.m; x += b.m * b.vx; y += b.m * b.vy; }
+  return { x: x / m, y: y / m };
+}
+
+function com(st) {
+  let m = 0, x = 0, y = 0;
+  for (const b of st.bodies) { m += b.m; x += b.m * b.x; y += b.m * b.y; }
+  return { x: x / m, y: y / m };
+}
+
+// angle articulaire courant (pour l'affichage)
+function jointAngles(st) {
+  return { s: jointAngle(st, JOINTS[0]), h: jointAngle(st, JOINTS[1]), k: jointAngle(st, JOINTS[2]) };
+}
+
+function newSim(appKey, prog, startKey) {
+  const st = initState(appKey, startKey);
+  st.baseTargets = { ...st.targets }; st.cmdTg = { s: 0, h: 0, k: 0 };
+  if (prog) delete prog._sorted;
+  return st;
+}
+
+
+// ---- Programmes d'exemple (réglés par recherche sur la simulation) ----
+function jumpBlocks(t0, air, ta, da) {
+  const t1 = t0 + 0.6;
+  return [{ type: 'accroupi', t: t0, d: 0.6, force: 60, vitesse: 25 }, { type: 'tendu', t: t1, d: ta },
+    { type: air, t: t1 + ta, d: da }, { type: 'tendu', t: t1 + ta + da, d: 0.4 }];
+}
+const DEMOS = {
+  barre: { start: 'atr', T: 8, pose: [
+    { type: 'creux', t: 1.7, d: 0.5 }, { type: 'tendu', t: 2.2, d: 1 }, { type: 'cambre', t: 3.6, d: 0.25 },
+    { type: 'creux', t: 3.85, d: 0.4 }, { type: 'groupe', t: 4.05, d: 0.725 }, { type: 'tendu', t: 4.775, d: 0.5 },
+    { type: 'brasAvant', t: 4.825, d: 0.5 }, { type: 'accroupi', t: 5.275, d: 0.3, force: 60 },
+    { type: 'tendu', t: 5.575, d: 1, force: 60 }],
+    prise: [{ type: 'lacher', t: 3.8, d: 0.1 }] },
+  asym: { start: 'atr', T: 7, pose: [
+    { type: 'carpe', t: 1.0, d: 1.0 }, { type: 'creux', t: 2.0, d: 0.3 }, { type: 'tendu', t: 2.3, d: 0.6 },
+    { type: 'carpe', t: 3.0, d: 0.8 }, { type: 'creux', t: 3.8, d: 0.3 }, { type: 'groupe', t: 4.2, d: 0.5 },
+    { type: 'tendu', t: 4.7, d: 1 }, { type: 'brasAvant', t: 4.75, d: 1 }],
+    prise: [{ type: 'lacher', t: 4.1, d: 0.1 }] },
+  sol: { start: 'debout', T: 7, pose: [...jumpBlocks(0.2, 'groupe', 0.15, 0.2), ...jumpBlocks(2.2, 'carpe', 0.1, 0.2), ...jumpBlocks(4.2, 'groupe', 0.15, 0.25)], prise: [] },
+  tramp: { start: 'vol', T: 5, pose: [
+    { type: 'brasBas', t: 0.65, d: 0.2 }, { type: 'impArr', t: 0.65, d: 0.2 }, { type: 'groupe', t: 0.9, d: 0.6 },
+    { type: 'tendu', t: 1.5, d: 1 }], prise: [] },
+};
+const STARTS = {
+  barre: [['atr', 'Appui renversé'], ['suspension', 'Suspension']],
+  asym: [['atr', 'Appui renversé (barre haute)'], ['suspension', 'Suspension (barre haute)']],
+  sol: [['debout', 'Debout']],
+  tramp: [['vol', 'En l\'air (2 m)'], ['debout', 'Debout sur la toile']],
+};
+
+if (typeof module !== 'undefined') module.exports = { DEMOS, STARTS, comVel, JOINTS, APPARATUS, POSES, GRIPS, newSim, step, com, jointAngles, worldPt, DT, DEG, CONTACTS, FOOT };
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = (v, n = 2) => v.toFixed(n).replace('.', ',');
+const VIEW = { barre: 5.4, asym: 5.0, sol: 3.4, tramp: 7.2 };
+const DEF_D = { lacher: 0.1, saisir: 0.6 };
+const PAL = [
+  ['Corps', ['tendu', 'creux', 'cambre', 'carpe', 'groupe', 'accroupi', 'relache']],
+  ['Bras', ['brasHaut', 'brasAvant', 'brasBas']],
+  ['Appuis', ['impArr', 'impAv']],
+  ['Mains', ['lacher', 'saisir']],
+];
+
+// ---------- état ----------
+let app = 'barre';
+const store = {};
+function loadStore() { try { const s = JSON.parse(localStorage.getItem('agres-prog') || '{}'); Object.assign(store, s); } catch (e) {} }
+function saveStore() { try { localStorage.setItem('agres-prog', JSON.stringify(store)); } catch (e) {} }
+function demoCopy(k) { const d = DEMOS[k]; return JSON.parse(JSON.stringify({ start: d.start, T: d.T, pose: d.pose, prise: d.prise })); }
+loadStore();
+for (const k of Object.keys(APPARATUS)) if (!store[k] || !store[k].pose) store[k] = demoCopy(k);
+let cur = () => store[app];
+let frames = [], playT = 0, playing = false, sel = null, undo = [], cam = null;
+
+// ---------- simulation complète ----------
+function simulate() {
+  const P = cur();
+  const prog = { pose: P.pose, prise: P.prise };
+  const st = newSim(app, prog, P.start);
+  const n = Math.round(P.T / DT);
+  frames = [];
+  let lastGrip = !!st.grip;
+  const rec = () => {
+    const c = com(st), j = jointAngles(st);
+    frames.push({ b: st.bodies.map(b => [b.x, b.y, b.a]), grip: st.grip ? st.grip.bar : -1, bed: st.bed ? st.bed.y : 0,
+      contact: st.contact, rot: st.rot, cx: c.x, cy: c.y, j, tg: { ...st.cmdTg }, hit: st.barHit });
+  };
+  rec();
+  for (let i = 1; i <= n; i++) {
+    st.barHit = false;
+    step(st, prog);
+    if (i % 10 === 0) rec();
+  }
+}
+let dirty = true, lastSim = 0;
+function touch(record = true) {
+  if (record) pushUndo();
+  dirty = true; saveStore(); renderTimeline(); renderEditor();
+}
+function pushUndo() { undo.push(JSON.stringify(store[app])); if (undo.length > 80) undo.shift(); }
+function frameAt(t) { const i = Math.max(0, Math.min(frames.length - 1, Math.round(t * 60))); return frames[i]; }
+
+// ---------- canvas ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { const r = $('fig').getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR; }
+new ResizeObserver(resize).observe($('fig'));
+
+function draw() {
+  if (!frames.length) return;
+  const P = cur(), f = frameAt(playT), A = APPARATUS[app];
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const viewH = VIEW[app], sc = H / viewH;
+  const base = app === 'tramp' ? viewH * 0.42 - 0.9 : viewH * 0.42 - 0.35;
+  const target = { x: f.cx, y: Math.max(base, f.cy + 1.4 - viewH / 2) };
+  if (!cam || !playing) cam = { ...target }; else { cam.x += (target.x - cam.x) * 0.12; cam.y += (target.y - cam.y) * 0.12; }
+  const X = x => W / 2 + (x - cam.x) * sc, Y = y => H / 2 - (y - cam.y) * sc;
+
+  // salle
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0b1730'); g.addColorStop(0.7, '#17305e'); g.addColorStop(1, '#1d3c74');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // halos de projecteurs
+  for (let i = -3; i <= 3; i++) {
+    const lx = X(Math.round(cam.x / 3) * 3 + i * 3);
+    const rg = ctx.createRadialGradient(lx, 0, 0, lx, 0, H * 0.7);
+    rg.addColorStop(0, 'rgba(160,190,255,.16)'); rg.addColorStop(1, 'rgba(160,190,255,0)');
+    ctx.fillStyle = rg; ctx.fillRect(lx - H, 0, 2 * H, H);
+  }
+  // grille métrique
+  ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+  const x0 = Math.floor(cam.x - W / sc), x1 = Math.ceil(cam.x + W / sc);
+  for (let x = x0; x <= x1; x++) { ctx.beginPath(); ctx.moveTo(X(x), 0); ctx.lineTo(X(x), H); ctx.stroke(); }
+  for (let y = -2; y <= 12; y++) { ctx.beginPath(); ctx.moveTo(0, Y(y)); ctx.lineTo(W, Y(y)); ctx.stroke(); }
+
+  const fy = A.floor.y;
+  const ground = app === 'tramp' ? -1.05 : fy;
+  // sol / tapis
+  ctx.fillStyle = '#0a1226'; ctx.fillRect(0, Y(ground), W, H);
+  if (app === 'tramp') {
+    drawTramp(f, X, Y, sc, ground);
+  } else {
+    const mat = app === 'sol' ? [-40, 40] : app === 'asym' ? [-3.2, 5.5] : [-1.5, 5.5];
+    ctx.fillStyle = '#2457c5'; ctx.fillRect(X(mat[0]), Y(fy), (mat[1] - mat[0]) * sc, 0.12 * sc);
+    ctx.fillStyle = '#3d74e6'; ctx.fillRect(X(mat[0]), Y(fy), (mat[1] - mat[0]) * sc, 0.025 * sc);
+    if (app === 'sol') { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (const e of [-6, 6]) ctx.fillRect(X(e) - 2, Y(fy), 4, 0.03 * sc); }
+  }
+  // agrès
+  for (const [i, bar] of A.bars.entries()) {
+    ctx.strokeStyle = '#8b97ab'; ctx.lineWidth = Math.max(3, 0.05 * sc);
+    ctx.beginPath(); ctx.moveTo(X(bar.x), Y(bar.y)); ctx.lineTo(X(bar.x), Y(fy)); ctx.stroke();
+    if (app === 'barre') {
+      ctx.strokeStyle = 'rgba(200,210,230,.35)'; ctx.lineWidth = 1.5;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(X(bar.x), Y(bar.y - 0.05)); ctx.lineTo(X(bar.x + s * 2.4), Y(fy)); ctx.stroke(); }
+    }
+    ctx.fillStyle = '#5d6a80'; ctx.fillRect(X(bar.x - 0.25), Y(fy + 0.04), 0.5 * sc, 0.04 * sc);
+    ctx.fillStyle = f.grip === i ? '#fff' : '#dfe6f2';
+    ctx.beginPath(); ctx.arc(X(bar.x), Y(bar.y), Math.max(4, 0.035 * sc), 0, 7); ctx.fill();
+  }
+  // trajectoire du centre de masse + chronophoto
+  if ($('ghost').checked) {
+    const i1 = Math.round(playT * 60);
+    ctx.strokeStyle = 'rgba(255,210,120,.55)'; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = Math.max(0, i1 - 240); i <= i1 && i < frames.length; i += 2) { const q = frames[i]; i === Math.max(0, i1 - 240) ? ctx.moveTo(X(q.cx), Y(q.cy)) : ctx.lineTo(X(q.cx), Y(q.cy)); }
+    ctx.stroke(); ctx.setLineDash([]);
+    for (let k = 8; k >= 1; k--) { const i = i1 - k * 6; if (i < 0) continue; drawGym(frames[i], X, Y, sc, 0.09 + 0.05 * (8 - k), true); }
+  }
+  drawGym(f, X, Y, sc, 1, false);
+  hud(f);
+}
+
+function drawTramp(f, X, Y, sc, ground) {
+  const half = APPARATUS.tramp.floor.half;
+  // pieds et cadre
+  ctx.strokeStyle = '#7b879c'; ctx.lineWidth = Math.max(3, 0.05 * sc);
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(X(s * half), Y(0)); ctx.lineTo(X(s * (half - 0.3)), Y(ground)); ctx.stroke(); }
+  ctx.fillStyle = '#2457c5';
+  for (const s of [-1, 1]) ctx.fillRect(X(s > 0 ? half : -half - 0.6), Y(0.03), 0.6 * sc, 0.08 * sc);
+  // toile déformée autour des pieds
+  const sh = f.b[3]; const ax = sh[0] + Math.cos(sh[2]) * 0.23;
+  const dip = Math.min(0, f.bed);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = Math.max(3, 0.04 * sc); ctx.beginPath();
+  for (let i = 0; i <= 60; i++) {
+    const x = -half + (2 * half) * i / 60;
+    const w = Math.max(0, 1 - Math.abs(x - ax) / (half + 0.4));
+    const edge = 1 - Math.pow(Math.abs(x) / half, 6);
+    const y = dip * Math.pow(w, 1.4) * edge + (f.bed > 0 ? f.bed * edge : 0);
+    i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y));
+  }
+  ctx.stroke();
+}
+
+function seg(b, s) { const L = SEG_L[s], c = Math.cos(b[2]), si = Math.sin(b[2]); return [[b[0] - c * L / 2, b[1] - si * L / 2], [b[0] + c * L / 2, b[1] + si * L / 2], [c, si]]; }
+const SEG_L = [0.62, 0.56, 0.44, 0.46];
+
+function drawGym(f, X, Y, sc, alpha, ghost) {
+  const [arm, tor, thi, shi] = f.b.map((b, i) => seg(b, i));
+  ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const skin = ghost ? '#cfe0ff' : '#f0bf98', suit = ghost ? '#cfe0ff' : '#e0363f';
+  const line = (p, q, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w * sc; ctx.beginPath(); ctx.moveTo(X(p[0]), Y(p[1])); ctx.lineTo(X(q[0]), Y(q[1])); ctx.stroke(); };
+  // pied
+  const ank = shi[1], u = shi[2], n = [-u[1], u[0]];
+  let fd;
+  const surf = app === 'tramp' ? f.bed : 0;
+  if (f.contact && ank[1] < surf + 0.06) fd = [Math.sign(n[0]) || 1, 0];
+  else { fd = [u[0] * 0.8 + n[0] * 0.6, u[1] * 0.8 + n[1] * 0.6]; }
+  // jambes (cuisse + jambe), tronc, tête, bras
+  line(thi[0], thi[1], 0.13, ghost ? suit : '#c92d36');
+  line(shi[0], shi[1], 0.095, skin);
+  line(ank, [ank[0] + fd[0] * 0.17, ank[1] + fd[1] * 0.17], 0.07, skin);
+  line(tor[0], tor[1], 0.2, suit);
+  if (!ghost) { // reflet du justaucorps
+    ctx.globalAlpha = alpha * 0.35; line([tor[0][0] + n[0] * 0, tor[0][1]], tor[1], 0.06, '#ff8a8f'); ctx.globalAlpha = alpha;
+  }
+  const t = tor[2], hd = [tor[0][0] - t[0] * 0.2, tor[0][1] - t[1] * 0.2];
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(X(hd[0]), Y(hd[1]), 0.105 * sc, 0, 7); ctx.fill();
+  if (!ghost) { // chignon
+    const tn = [-t[1], t[0]];
+    ctx.fillStyle = '#3a2418'; ctx.beginPath(); ctx.arc(X(hd[0] - tn[0] * 0.08 - t[0] * 0.04), Y(hd[1] - tn[1] * 0.08 - t[1] * 0.04), 0.05 * sc, 0, 7); ctx.fill();
+  }
+  line(arm[0], arm[1], 0.075, skin);
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(X(arm[0][0]), Y(arm[0][1]), 0.045 * sc, 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function hud(f) {
+  const A = APPARATUS[app];
+  const state = f.grip >= 0 ? (A.bars.length > 1 ? (f.grip === 0 ? 'En prise · barre haute' : 'En prise · barre basse') : 'En prise') : f.contact ? 'Au sol' : 'En vol';
+  ctx.font = '600 15px Barlow, sans-serif';
+  const items = [state, 'Rotation ' + fmt(f.rot / (2 * Math.PI), 2) + ' tour', 'Centre de masse ' + fmt(f.cy, 2) + ' m'];
+  let x = 12;
+  for (const [i, s] of items.entries()) {
+    const w = ctx.measureText(s).width + 20;
+    ctx.fillStyle = i === 0 ? (f.grip >= 0 ? 'rgba(39,174,96,.9)' : f.contact ? 'rgba(36,87,197,.9)' : 'rgba(224,54,63,.9)') : 'rgba(8,14,30,.6)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, 12, w, 28, 14) : ctx.rect(x, 12, w, 28); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(s, x + 10, 31); x += w + 8;
+    if (x > W - 120 && i < items.length - 1) break;
+  }
+  if (f.hit) { ctx.fillStyle = 'rgba(255,200,80,.95)'; ctx.fillText('Contact avec la barre', 12, 60); }
+}
+
+// ---------- boucle de lecture ----------
+let lastTs = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0); lastTs = ts;
+  if (dirty && (!dragging || ts - lastSim > 120)) { simulate(); dirty = false; lastSim = ts; }
+  if (playing) {
+    playT += dt * +$('speed').value;
+    if (playT >= cur().T) { if ($('loop').checked) playT = 0; else { playT = cur().T; setPlaying(false); } }
+  }
+  $('time').textContent = fmt(playT) + ' s';
+  draw(); updateHead(); renderJoints();
+  requestAnimationFrame(loop);
+}
+function setPlaying(p) { if (p && playT >= cur().T - 0.01) playT = 0; playing = p; $('bPlay').textContent = p ? '⏸ Pause' : '▶ Lancer'; }
+
+// ---------- timeline ----------
+let pps = 100, dragging = null;
+function lanes(blocks) {
+  const sorted = blocks.map((b, i) => ({ b, i })).sort((a, c) => a.b.t - c.b.t), ends = [];
+  const lane = [];
+  for (const { b, i } of sorted) {
+    let l = ends.findIndex(e => e <= b.t + 1e-6); if (l < 0) { l = ends.length; ends.push(0); }
+    ends[l] = b.t + b.d; lane[i] = l;
+  }
+  return { lane, n: Math.max(1, ends.length) };
+}
+function renderTimeline() {
+  const P = cur(), inner = $('inner');
+  const avail = $('scrl').clientWidth || 600;
+  pps = Math.max(70, (avail - 10) / P.T);
+  const width = P.T * pps + 10;
+  const tracks = [['pose', 'Corps'], ['prise', 'Mains']];
+  let html = `<div class="ruler" id="ruler" style="width:${width}px">`;
+  for (let t = 0; t <= P.T + 1e-6; t += 0.5) {
+    const major = Math.abs(t - Math.round(t)) < 1e-6;
+    html += `<i style="left:${t * pps}px;height:${major ? 10 : 5}px"></i>`;
+    if (major) html += `<span style="left:${t * pps + (t === 0 ? 8 : 0)}px">${t} s</span>`;
+  }
+  html += '</div>';
+  let lbl = '<div style="height:28px"></div>';
+  for (const [k, name] of tracks) {
+    const { lane, n } = lanes(P[k]);
+    const h = n * 36 + 8;
+    lbl += `<div style="height:${h}px">${name}</div>`;
+    html += `<div class="trk" data-k="${k}" style="height:${h}px;width:${width}px">`;
+    P[k].forEach((b, i) => {
+      const def = k === 'pose' ? POSES[b.type] : GRIPS[b.type];
+      if (!def) return;
+      const isSel = sel && sel.k === k && sel.i === i;
+      html += `<div class="blk${isSel ? ' sel' : ''}" data-k="${k}" data-i="${i}" title="${def.label}" style="left:${b.t * pps}px;top:${4 + lane[i] * 36}px;width:${Math.max(k === 'prise' ? 52 : 10, b.d * pps)}px;background:${def.color}">${def.label}<span class="h"></span></div>`;
+    });
+    html += '</div>';
+  }
+  html += `<div class="head" id="head"></div>`;
+  inner.innerHTML = html; inner.style.width = width + 'px';
+  $('lbl').innerHTML = lbl;
+  updateHead();
+}
+function updateHead() { const h = $('head'); if (h) h.style.left = (playT * pps) + 'px'; }
+
+function addBlock(type) {
+  pushUndo();
+  const P = cur(), isGrip = !!GRIPS[type], k = isGrip ? 'prise' : 'pose';
+  const t = Math.round(playT * 20) / 20;
+  const b = { type, t: Math.min(t, P.T - 0.1), d: isGrip ? DEF_D[type] : 0.4 };
+  if (!isGrip) { b.force = 100; b.vitesse = 100; }
+  P[k].push(b); sel = { k, i: P[k].length - 1 };
+  touch(false);
+}
+
+$('inner').addEventListener('pointerdown', e => {
+  const P = cur();
+  const blk = e.target.closest('.blk');
+  const rect = $('inner').getBoundingClientRect();
+  const tAt = x => Math.max(0, Math.min(P.T, (x - rect.left) / pps));
+  if (blk) {
+    const k = blk.dataset.k, i = +blk.dataset.i, b = P[k][i];
+    sel = { k, i }; pushUndo();
+    dragging = { k, i, mode: e.target.classList.contains('h') ? 'resize' : 'move', x0: e.clientX, t0: b.t, d0: b.d, moved: false };
+    blk.setPointerCapture(e.pointerId);
+    renderTimeline(); renderEditor();
+    e.preventDefault();
+  } else {
+    dragging = { mode: 'seek' }; $('inner').setPointerCapture(e.pointerId);
+    playT = tAt(e.clientX); sel = null; renderTimeline(); renderEditor();
+  }
+});
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const P = cur();
+  if (dragging.mode === 'seek') { const r = $('inner').getBoundingClientRect(); playT = Math.max(0, Math.min(P.T, (e.clientX - r.left) / pps)); return; }
+  const b = P[dragging.k][dragging.i]; if (!b) return;
+  const dt = (e.clientX - dragging.x0) / pps;
+  const snap = v => Math.round(v * 20) / 20;
+  if (dragging.mode === 'move') b.t = Math.max(0, Math.min(P.T - 0.05, snap(dragging.t0 + dt)));
+  else b.d = Math.max(0.05, snap(dragging.d0 + dt));
+  dragging.moved = true;
+  const el = $('inner').querySelector(`.blk[data-k="${dragging.k}"][data-i="${dragging.i}"]`);
+  if (el) { el.style.left = b.t * pps + 'px'; el.style.width = Math.max(10, b.d * pps) + 'px'; }
+  dirty = true; renderEditor();
+});
+window.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  const d = dragging; dragging = null;
+  if (d.mode !== 'seek') { if (!d.moved) undo.pop(); dirty = true; saveStore(); renderTimeline(); renderEditor(); }
+});
+
+// ---------- éditeur de bloc ----------
+function renderEditor() {
+  const ed = $('ed');
+  if (!sel || !cur()[sel.k][sel.i]) { sel = null; ed.innerHTML = '<p class="empty">Aucun bloc sélectionné. Cliquez un bloc de la timeline pour régler son début, sa durée, sa force et sa vitesse.</p>'; $('edTitle').textContent = 'Bloc sélectionné'; return; }
+  if (ed.contains(document.activeElement) && document.activeElement.type !== 'button') { syncEditorValues(); return; }
+  const b = cur()[sel.k][sel.i], isPose = sel.k === 'pose';
+  const defs = isPose ? POSES : GRIPS;
+  $('edTitle').textContent = defs[b.type].label;
+  const opts = Object.entries(defs).map(([k, v]) => `<option value="${k}"${k === b.type ? ' selected' : ''}>${v.label}</option>`).join('');
+  ed.innerHTML = `<div class="ed">
+    <label>Action<select id="eType">${opts}</select></label>
+    <label>Début (s)<input type="number" id="eT" step="0.05" min="0" value="${b.t.toFixed(2)}"></label>
+    <label>${b.type === 'saisir' ? 'Fenêtre de saisie (s)' : 'Durée (s)'}<input type="number" id="eD" step="0.05" min="0.05" value="${b.d.toFixed(2)}"></label>
+    ${isPose ? `<label>Force <span id="vF">${b.force ?? 100} %</span><input type="range" id="eF" min="10" max="150" step="5" value="${b.force ?? 100}"></label>
+    <label>Vitesse <span id="vV">${b.vitesse ?? 100} %</span><input type="range" id="eV" min="10" max="150" step="5" value="${b.vitesse ?? 100}"></label>` : ''}
+    <p class="help" style="grid-column:1/-1;margin:0">${describe(b.type)}</p>
+    <div class="row"><button id="eDup">Dupliquer</button><button id="eDel" class="danger">Supprimer</button></div></div>`;
+  const upd = (rec) => { if (rec) pushUndo(); dirty = true; saveStore(); renderTimeline(); };
+  $('eType').onchange = e => { pushUndo(); b.type = e.target.value; upd(); renderEditor(); };
+  $('eT').onchange = e => { pushUndo(); b.t = Math.max(0, +e.target.value || 0); upd(); };
+  $('eD').onchange = e => { pushUndo(); b.d = Math.max(0.05, +e.target.value || 0.05); upd(); };
+  if (isPose) {
+    $('eF').oninput = e => { b.force = +e.target.value; $('vF').textContent = b.force + ' %'; dirty = true; };
+    $('eV').oninput = e => { b.vitesse = +e.target.value; $('vV').textContent = b.vitesse + ' %'; dirty = true; };
+    $('eF').onchange = $('eV').onchange = () => saveStore();
+    $('eF').onpointerdown = $('eV').onpointerdown = () => pushUndo();
+  }
+  $('eDel').onclick = delSel;
+  $('eDup').onclick = () => { pushUndo(); const c = { ...b, t: b.t + b.d }; cur()[sel.k].push(c); sel = { k: sel.k, i: cur()[sel.k].length - 1 }; touch(false); };
+}
+function syncEditorValues() {
+  const b = cur()[sel.k][sel.i];
+  if ($('eT') && document.activeElement !== $('eT')) $('eT').value = b.t.toFixed(2);
+  if ($('eD') && document.activeElement !== $('eD')) $('eD').value = b.d.toFixed(2);
+}
+function describe(t) {
+  return ({
+    tendu: 'Corps aligné, bras dans le prolongement du tronc.',
+    creux: 'Corps légèrement fermé (épaules et hanches) : en fin de passage sous la barre, il relance la montée.',
+    cambre: 'Corps ouvert en arrière. À la barre, se cambrer avant le bas du balancer prépare le « fouetté ».',
+    carpe: 'Jambes tendues ramenées vers le buste. Aux asymétriques, évite de toucher la barre basse.',
+    groupe: 'Genoux à la poitrine : le moment d\'inertie baisse, la rotation accélère en vol.',
+    accroupi: 'Flexion des jambes : pour prendre l\'appel ou amortir une réception. Vitesse basse pour descendre sans décoller.',
+    relache: 'Muscles presque relâchés : le corps suit la gravité.',
+    brasHaut: 'Bras au-dessus de la tête.', brasAvant: 'Bras horizontaux vers l\'avant, comme à la réception.', brasBas: 'Bras le long du corps.',
+    impArr: 'Bascule le centre de pression sur les pieds pour donner une rotation arrière au moment de l\'appel.',
+    impAv: 'Bascule le centre de pression vers l\'avant pour une rotation avant à l\'appel.',
+    lacher: 'Les mains quittent la barre à cet instant.',
+    saisir: 'Pendant cette fenêtre, la main attrape la barre si elle passe à moins de 18 cm.',
+  })[t] || '';
+}
+function delSel() { if (!sel) return; pushUndo(); cur()[sel.k].splice(sel.i, 1); sel = null; touch(false); }
+
+// ---------- articulations ----------
+let jtBuilt = false;
+function renderJoints() {
+  if (!frames.length) return;
+  const f = frameAt(playT);
+  const rows = [['Épaules', 's', -60, 200], ['Hanches', 'h', -50, 160], ['Genoux', 'k', 0, 155]];
+  if (!jtBuilt) {
+    $('jt').innerHTML = rows.map(([n, k]) => `<tr><td>${n}</td><td style="width:45%"><div class="meter"><b id="mc${k}" style="background:var(--ink)"></b><b id="mt${k}" style="background:var(--red);opacity:.7"></b></div></td><td class="n" id="mv${k}"></td></tr>`).join('') +
+      '<tr><td colspan="3" class="help" style="border:0;padding-top:8px">Trait sombre : angle actuel. Trait rouge : angle visé par la posture.</td></tr>';
+    jtBuilt = true;
+  }
+  for (const [, k, lo, hi] of rows) {
+    const a = f.j[k] / DEG, tg = f.tg[k] / DEG, pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+    $('mc' + k).style.left = pct(a) + '%'; $('mt' + k).style.left = pct(tg) + '%';
+    $('mv' + k).textContent = Math.round(a) + '° / ' + Math.round(tg) + '°';
+  }
+}
+
+// ---------- barre d'outils ----------
+function setApp(k) {
+  app = k; sel = null; undo = []; playT = 0; cam = null; setPlaying(false);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.k === k);
+  $('startSel').innerHTML = STARTS[k].map(([v, l]) => `<option value="${v}"${v === cur().start ? ' selected' : ''}>${l}</option>`).join('');
+  $('dur').value = cur().T;
+  dirty = true; renderTimeline(); renderEditor();
+}
+$('tabs').innerHTML = Object.entries(APPARATUS).map(([k, a]) => `<button data-k="${k}" aria-pressed="false">${a.name}</button>`).join('');
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) setApp(b.dataset.k); };
+$('pal').innerHTML = PAL.map(([g, list]) => `<div class="grp"><b>${g}</b>${list.map(t => { const d = POSES[t] || GRIPS[t]; return `<button class="chip" data-t="${t}" title="${describe(t).replace(/"/g, '&quot;')}"><i style="background:${d.color}"></i>${d.label}</button>`; }).join('')}</div>`).join('');
+$('pal').onclick = e => { const b = e.target.closest('button'); if (b) addBlock(b.dataset.t); };
+$('bPlay').onclick = () => setPlaying(!playing);
+$('bStart').onclick = () => { playT = 0; cam = null; };
+$('startSel').onchange = e => { pushUndo(); cur().start = e.target.value; playT = 0; touch(false); };
+$('dur').onchange = e => { pushUndo(); cur().T = Math.max(3, Math.min(30, +e.target.value || 8)); e.target.value = cur().T; playT = Math.min(playT, cur().T); touch(false); };
+$('bUndo').onclick = doUndo;
+function doUndo() { const s = undo.pop(); if (!s) return; store[app] = JSON.parse(s); sel = null; $('dur').value = cur().T; $('startSel').value = cur().start; dirty = true; saveStore(); renderTimeline(); renderEditor(); }
+$('bDemo').onclick = () => { pushUndo(); store[app] = demoCopy(app); sel = null; playT = 0; setApp(app); undo.length || pushUndo(); saveStore(); };
+$('bClear').onclick = () => { pushUndo(); cur().pose = []; cur().prise = []; sel = null; touch(false); };
+$('bExport').onclick = () => { $('dlgTxt').value = JSON.stringify({ agres: app, ...cur() }, null, 1); $('dlgErr').textContent = ''; $('dlg').showModal(); };
+$('dlgClose').onclick = () => $('dlg').close();
+$('dlgCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dlgTxt').value); $('dlgErr').textContent = 'Copié.'; } catch (e) { $('dlgTxt').select(); $('dlgErr').textContent = 'Copie refusée : sélectionnez le texte et copiez-le à la main.'; } };
+$('dlgLoad').onclick = () => {
+  try {
+    const o = JSON.parse($('dlgTxt').value);
+    const k = APPARATUS[o.agres] ? o.agres : app;
+    if (!Array.isArray(o.pose) || !Array.isArray(o.prise)) throw new Error('il faut deux listes « pose » et « prise »');
+    const clean = b => ({ type: String(b.type), t: Math.max(0, +b.t || 0), d: Math.max(0.05, +b.d || 0.1), ...(b.force != null ? { force: +b.force } : {}), ...(b.vitesse != null ? { vitesse: +b.vitesse } : {}) });
+    const startOk = STARTS[k].some(([v]) => v === o.start) ? o.start : STARTS[k][0][0];
+    store[k] = { start: startOk, T: Math.max(3, Math.min(30, +o.T || 8)), pose: o.pose.filter(b => POSES[b.type]).map(clean), prise: o.prise.filter(b => GRIPS[b.type]).map(clean) };
+    saveStore(); $('dlg').close(); setApp(k);
+  } catch (err) { $('dlgErr').textContent = 'Programme illisible : ' + err.message; }
+};
+window.addEventListener('keydown', e => {
+  const tag = (document.activeElement || {}).tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || $('dlg').open) return;
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); delSel(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sel) {
+    e.preventDefault(); pushUndo(); const b = cur()[sel.k][sel.i]; b.t = Math.max(0, Math.round((b.t + (e.key === 'ArrowLeft' ? -0.05 : 0.05)) * 20) / 20); touch(false);
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { playT = Math.max(0, Math.min(cur().T, playT + (e.key === 'ArrowLeft' ? -1 : 1) / 30)); }
+});
+new ResizeObserver(() => renderTimeline()).observe($('scrl'));
+
+setApp('barre');
+resize();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
